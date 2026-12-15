@@ -1,0 +1,37 @@
+{
+    "project": "Lunar Phase Analyzer",
+    "algorithm": "Random Forest",
+    "training_samples": 1436,
+    "testing_samples": 360,
+    "features": [
+        "synodic_sin",
+        "synodic_cos",
+        "anomalistic_sin",
+        "anomalistic_cos",
+        "annual_sin",
+        "annual_cos"
+    ],
+    "phase_classes": [
+        "First Quarter",
+        "Full Moon",
+        "Last Quarter",
+        "New Moon",
+        "Waning Crescent",
+        "Waning Gibbous",
+        "Waxing Crescent",
+        "Waxing Gibbous"
+    ],
+    "regression_illumination": {
+        "MAE": 2.8195773801490835,
+        "RMSE": 3.626370957398278,
+        "R2": 0.9892717257239686
+    },
+    "regression_distance": {
+        "MAE": 1302.3712474925221,
+        "RMSE": 1590.6896179461357,
+        "R2": 0.9885060319081679
+    },
+    "classification": {
+        "accuracy": 0.925
+    }
+}
