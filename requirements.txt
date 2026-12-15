@@ -1,0 +1,8 @@
+
+streamlit
+numpy
+pandas
+openpyxl
+joblib
+scikit-learn
+skyfield
