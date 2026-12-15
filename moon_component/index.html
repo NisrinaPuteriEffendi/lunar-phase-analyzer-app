@@ -1,0 +1,1575 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Moon Phase Analyzer</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet">
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+    <style>
+        :root {
+            --background: #f4f0e8;
+            --panel: #fffdf8;
+            --border: #ded8ce;
+            --purple: #b6a0d5;
+            --text: #252629;
+            --muted: #77736f;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        html {
+            scroll-behavior: smooth;
+        }
+
+        body {
+            background: var(--background);
+            color: var(--text);
+            font-family: 'DM Sans', sans-serif;
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 1250px;
+            margin: auto;
+            padding: 32px 28px 60px;
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--border);
+            padding-bottom: 22px;
+        }
+
+        .brand {
+            font-family: 'DM Mono', monospace;
+            letter-spacing: 3px;
+            font-size: 13px;
+            color: var(--purple);
+        }
+
+        nav {
+            display: flex;
+            gap: 25px;
+            font-size: 12px;
+            color: var(--muted);
+        }
+
+        nav a {
+            color: inherit;
+            text-decoration: none;
+        }
+
+        nav a:hover {
+            color: #252629;
+        }
+
+        .hero {
+            padding: 65px 0 35px;
+        }
+
+        .eyebrow,
+        .panel-label,
+        .metric-label {
+            font-family: 'DM Mono', monospace;
+            color: var(--purple);
+            letter-spacing: 2px;
+            font-size: 10px;
+        }
+
+        h1, h2 {
+            font-family: 'Playfair Display', serif;
+            font-weight: 500;
+        }
+
+        h1 {
+            font-size: clamp(40px, 6vw, 68px);
+            line-height: 1.1;
+            margin-top: 18px;
+        }
+
+        .hero p {
+            color: var(--muted);
+            line-height: 1.9;
+            max-width: 590px;
+            margin-top: 20px;
+            font-size: 14px;
+        }
+
+        .section-title {
+            font-family: 'Playfair Display', serif;
+            font-size: 27px;
+            margin-bottom: 22px;
+        }
+
+        .simulator {
+            display: grid;
+            grid-template-columns: 1.55fr .75fr;
+            gap: 20px;
+        }
+
+        .panel {
+            background: #fffdf8;
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            padding: 24px;
+            backdrop-filter: none;
+        }
+
+        .moon-panel {
+            min-height: 580px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            overflow: hidden;
+            position: relative;
+            background: #171923;
+            color: #f7f3ed;
+        }
+
+        .moon-panel::before {
+            content: "";
+            position: absolute;
+            width: 430px;
+            height: 430px;
+            border-radius: 50%;
+            background: rgba(126,99,168,.07);
+            filter: blur(80px);
+            pointer-events: none;
+        }
+
+        .panel-label {
+            align-self: flex-start;
+            position: relative;
+            z-index: 2;
+        }
+
+        #moonCanvas {
+            width: 100%;
+            height: 420px;
+            position: relative;
+            cursor: grab;
+            touch-action: pan-y;
+        }
+
+        #moonCanvas:active {
+            cursor: grabbing;
+        }
+
+        #moonCanvas canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        .phase-name {
+            font-family: 'Playfair Display', serif;
+            font-size: 27px;
+            position: relative;
+            z-index: 2;
+        }
+
+        .phase-caption {
+            font-size: 11px;
+            color: var(--muted);
+            margin-top: 9px;
+            position: relative;
+            z-index: 2;
+        }
+
+        .control-hint {
+            color: #c5bdcf;
+            font-size: 10px;
+            margin-top: 13px;
+            position: relative;
+            z-index: 2;
+        }
+
+        .observation {
+            display: flex;
+            flex-direction: column;
+            gap: 25px;
+        }
+
+        .field-label {
+            display: block;
+            color: var(--muted);
+            font-size: 12px;
+            margin-bottom: 10px;
+        }
+
+        input[type="date"] {
+            width: 100%;
+            background: #fffdf8;
+            border: 1px solid var(--border);
+            color: var(--text);
+            padding: 13px;
+            border-radius: 3px;
+            font-family: inherit;
+        }
+
+        input[type="range"] {
+            width: 100%;
+            accent-color: var(--purple);
+            cursor: pointer;
+        }
+
+        .time-value {
+            color: var(--purple);
+            font-family: 'DM Mono', monospace;
+            font-size: 13px;
+            margin-top: 10px;
+        }
+
+        .status {
+            color: var(--muted);
+            font-size: 12px;
+            line-height: 1.8;
+            margin-top: 12px;
+        }
+
+        .reset-button {
+            padding: 12px 16px;
+            border: 1px solid var(--border);
+            background: rgba(174,148,205,.08);
+            color: var(--text);
+            border-radius: 3px;
+            cursor: pointer;
+            font-family: inherit;
+            font-size: 12px;
+        }
+
+        .reset-button:hover {
+            background: rgba(174,148,205,.18);
+        }
+
+        .metric-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .metric, .ml-card {
+            background: #fffdf8;
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            padding: 23px;
+        }
+
+        .metric-value {
+            font-size: 24px;
+            margin-top: 15px;
+            font-weight: 600;
+        }
+
+        .metric-unit, .ml-note {
+            font-size: 11px;
+            color: var(--muted);
+            margin-top: 7px;
+        }
+
+        .content-section {
+            margin-top: 65px;
+        }
+
+        .ml-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 15px;
+        }
+
+        .ml-card {
+            min-height: 145px;
+        }
+
+        .ml-card h3 {
+            color: var(--purple);
+            font-size: 10px;
+            font-family: 'DM Mono', monospace;
+            letter-spacing: 1px;
+            font-weight: 400;
+        }
+
+        .ml-value {
+            font-family: 'Playfair Display', serif;
+            font-size: 23px;
+            margin-top: 20px;
+        }
+
+        footer {
+            border-top: 1px solid var(--border);
+            margin-top: 75px;
+            padding-top: 22px;
+            color: var(--muted);
+            font-size: 11px;
+            display: flex;
+            justify-content: space-between;
+            gap: 15px;
+        }
+
+        body {
+            background: #f4f0e8;
+            color: #252629;
+        }
+
+        .container { max-width: 1380px; }
+
+        header {
+            border-bottom: 1px solid #d9d2c7;
+            padding: 18px 0 20px;
+        }
+
+        .brand {
+            color: #252629;
+            letter-spacing: 2.5px;
+            font-size: 11px;
+        }
+
+        nav { color: #6e6a65; gap: 22px; }
+        nav a:hover { color: #82739f; }
+
+        .hero { padding: 58px 0 48px; }
+        .eyebrow { color: #77716b; font-size: 10px; }
+        h1 {
+            color: #202326;
+            font-size: clamp(64px, 10vw, 132px);
+            line-height: .83;
+            letter-spacing: -5px;
+            max-width: 760px;
+            margin-top: 38px;
+            text-transform: uppercase;
+        }
+        h1 em {
+            color: #82739f;
+            font-weight: 500;
+        }
+        .hero p {
+            color: #6f6a64;
+            max-width: 490px;
+            margin-top: 30px;
+            font-size: 14px;
+        }
+        .section-title {
+            color: #252629;
+            font-size: 34px;
+        }
+        .panel-label, .metric-label, .ml-card h3 { color: #82739f; }
+        .field-label, .status, .metric-unit, .ml-note { color: #77736f; }
+        .metric-value { color: #252629; }
+        .ml-value { color: #252629; }
+        .reset-button {
+            color: #252629;
+            background: #f0ece4;
+            border-color: #d8d1c6;
+        }
+        .reset-button:hover { background: #e7e0d6; }
+        .phase-name { color: #f7f3ed; }
+        .phase-caption { color: #c4bdc9; }
+        .panel { box-shadow: 0 8px 28px rgba(50, 43, 35, .035); }
+        .observation.panel { background: #fffdf8; }
+        .moon-panel { border-color: #262533; }
+        .time-value { color: #82739f; }
+        .live-clock {
+            font-family: 'DM Mono', monospace;
+            color: #252629;
+            font-size: 22px;
+            letter-spacing: 1px;
+            margin-top: 5px;
+        }
+        .live-status {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: #77736f;
+            font-family: 'DM Mono', monospace;
+            font-size: 10px;
+            letter-spacing: 1px;
+            margin-top: 5px;
+        }
+        .live-dot {
+            width: 7px; height: 7px; border-radius: 50%;
+            background: #6f9278; display: inline-block;
+        }
+        .time-input {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid var(--border);
+            background: #fffdf8;
+            color: var(--text);
+            font: inherit;
+            border-radius: 3px;
+        }
+        .live-button {
+            padding: 10px 13px;
+            border: 1px solid #82739f;
+            background: transparent;
+            color: #65547f;
+            cursor: pointer;
+            font: 11px 'DM Mono', monospace;
+            letter-spacing: .5px;
+            border-radius: 3px;
+            width: 100%;
+        }
+        .live-button:hover { background: #f0ebf5; }
+        footer { border-color: #d9d2c7; color: #77736f; }
+
+        /* Additive Sun-Earth-Moon top-down mode. Moon Only renderer/styles stay intact. */
+        .simulator-mode-switch { display:flex; gap:8px; margin:0 0 14px; }
+        .simulator-mode-button { border:1px solid #d8d1c6; background:#fffdf8; color:#6f6a64; padding:10px 15px; border-radius:3px; cursor:pointer; font:10px 'DM Mono',monospace; letter-spacing:.45px; }
+        .simulator-mode-button.active { background:#252629; color:#fffdf8; border-color:#252629; }
+        #topDownPanel { display:none; width:100%; min-height:430px; position:relative; }
+        #topDownCanvas { display:block; width:100%; height:430px; cursor:grab; touch-action:none; }
+        #topDownCanvas:active { cursor:grabbing; }
+        .topdown-toolbar { display:flex; justify-content:center; align-items:center; flex-wrap:wrap; gap:7px; padding:0 0 12px; }
+        .topdown-toolbar button { border:1px solid rgba(224,215,236,.28); background:rgba(255,255,255,.07); color:#f2edf8; border-radius:4px; padding:8px 11px; cursor:pointer; font:10px 'DM Mono',monospace; letter-spacing:.35px; }
+        .topdown-toolbar button:hover { background:rgba(255,255,255,.16); }
+        #topDownZoomLabel { color:#d7d0dc; min-width:48px; text-align:center; font:10px 'DM Mono',monospace; }
+        .topdown-key { display:flex; flex-wrap:wrap; gap:16px; align-items:center; color:#d7d0dc; font:10px 'DM Mono',monospace; letter-spacing:.35px; padding:0 4px 4px; }
+        .topdown-key span { display:inline-flex; align-items:center; gap:7px; }
+        .topdown-dot { width:8px; height:8px; border-radius:50%; display:inline-block; }
+        .topdown-readout { color:#c8c0cf; font:10px 'DM Mono',monospace; text-align:center; line-height:1.7; padding:4px 10px 0; }
+        .topdown-credit { color:#8e8999; font:9px 'DM Mono',monospace; text-align:center; padding:5px 8px 0; }
+        .earth-view-card { position:absolute; right:14px; bottom:58px; width:174px; padding:0 9px 8px; border:1px solid rgba(230,213,158,.7); background:rgba(12,17,29,.88); box-shadow:0 8px 24px rgba(0,0,0,.22); }
+        .earth-view-heading { margin:0 -9px 2px; padding:8px 9px; border-bottom:1px solid rgba(230,213,158,.5); color:#f5e7b3; font: bold 10px 'DM Mono',monospace; letter-spacing:.5px; }
+        #earthViewCanvas { display:block; width:100%; height:112px; }
+        #earthViewCaption { color:#c8c0cf; text-align:center; font:9px 'DM Mono',monospace; }
+        @media(max-width:760px) { .earth-view-card { right:8px; bottom:48px; width:135px; } #earthViewCanvas { height:88px; } .topdown-toolbar { gap:5px; } .topdown-toolbar button { padding:7px 8px; font-size:9px; } }
+        .moon-panel.topdown-active #moonCanvas, .moon-panel.topdown-active #phaseName, .moon-panel.topdown-active .phase-caption, .moon-panel.topdown-active .control-hint { display:none; }
+        .moon-panel.topdown-active #topDownPanel { display:block; }
+        @media(max-width:760px) { #topDownPanel, #topDownCanvas { min-height:350px; height:350px; } .simulator-mode-button { flex:1; } }
+
+        @media(max-width:760px) {
+            .container {
+                padding: 24px 15px 45px;
+            }
+            h1 {
+                font-size: clamp(52px, 16vw, 86px);
+                letter-spacing: -2px;
+            }
+
+            header {
+                flex-wrap: wrap;
+                gap: 18px;
+            }
+
+            nav {
+                gap: 14px;
+                font-size: 10px;
+            }
+
+            .simulator {
+                grid-template-columns: 1fr;
+            }
+
+            .moon-panel {
+                min-height: 470px;
+            }
+
+            #moonCanvas {
+                height: 340px;
+            }
+
+            .metric-grid, .ml-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+
+<body>
+<div class="container">
+
+    <header>
+        <div class="brand">MOON PHASE ANALYZER</div>
+        <nav>
+            <a href="#simulator">Simulator</a>
+            <a href="#astronomical-archive">Moon Data</a>
+            <a href="#machine-learning">Machine Learning</a>
+        </nav>
+    </header>
+
+    <section class="hero">
+        <div class="eyebrow">ASTRONOMICAL DATA &amp; RESEARCH</div>
+        <h1>Explore the Moon<br>Through Science.</h1>
+        <p>
+            An interactive astronomical platform for exploring lunar phases,
+            observing Moon characteristics, and analyzing lunar patterns
+            through Machine Learning.
+        </p>
+    </section>
+
+    <section id="simulator">
+        <div class="section-title">Moon Phase Simulator</div>
+        <div class="simulator-mode-switch" role="group" aria-label="Simulator mode">
+            <button class="simulator-mode-button active" id="moonOnlyMode" type="button" aria-pressed="true">MOON ONLY</button>
+            <button class="simulator-mode-button" id="sunEarthMoonMode" type="button" aria-pressed="false">SUN–EARTH–MOON · TOP-DOWN</button>
+        </div>
+
+        <div class="simulator">
+            <div class="panel moon-panel">
+                <div class="panel-label">THREE-DIMENSIONAL LUNAR VIEW</div>
+                <div id="moonCanvas"></div>
+                <div id="topDownPanel" aria-label="Top-down Sun Earth Moon orbital diagram">
+                    <div class="topdown-toolbar" aria-label="Diagram controls">
+                        <button id="topDownZoomOut" type="button" aria-label="Zoom out">−</button>
+                        <span id="topDownZoomLabel">100%</span>
+                        <button id="topDownZoomIn" type="button" aria-label="Zoom in">+</button>
+                        <button id="topDownZoomReset" type="button">RESET VIEW</button>
+                    </div>
+                    <canvas id="topDownCanvas"></canvas>
+                    <div class="earth-view-card">
+                        <div class="earth-view-heading">VIEW FROM EARTH</div>
+                        <canvas id="earthViewCanvas" width="180" height="130" aria-label="The Moon phase as seen from Earth"></canvas>
+                        <div id="earthViewCaption">Lunar appearance from Earth</div>
+                    </div>
+                    <div class="topdown-key">
+                        <span><i class="topdown-dot" style="background:#ffb45f"></i> SUN</span>
+                        <span><i class="topdown-dot" style="background:#4e9fe8"></i> EARTH</span>
+                        <span><i class="topdown-dot" style="background:#c9c6c0"></i> MOON</span>
+                    </div>
+                    <div class="topdown-readout" id="topDownReadout">Geocentric orbital geometry · ecliptic-plane projection · visual distances not to scale</div>
+                    <div class="topdown-credit">EARTH SURFACE: NASA BLUE MARBLE · MOON SURFACE: PROJECT LUNAR TEXTURE</div>
+                </div>
+                <div class="phase-name" id="phaseName">The Moon</div>
+                <div class="phase-caption">Interactive lunar surface visualization</div>
+                <div class="control-hint">DRAG TO INSPECT MODEL · SCROLL TO ZOOM</div>
+            </div>
+
+            <div class="panel observation">
+                <div class="panel-label">OBSERVATION SETTINGS</div>
+
+                <div>
+                    <div class="field-label">CURRENT LOCAL TIME · WIB</div>
+                    <div class="live-clock" id="liveClock">--:--:--</div>
+                    <div class="live-status"><span class="live-dot"></span><span id="liveModeLabel">REAL-TIME OBSERVATION</span></div>
+                </div>
+
+                <div>
+                    <label class="field-label" for="dateInput">Observation Date</label>
+                    <input type="date" id="dateInput" class="date-input">
+                </div>
+
+                <div>
+                    <label class="field-label" for="timeInput">Observation Time</label>
+                    <input type="time" id="timeInput" class="time-input" step="60" value="12:00">
+                    <div class="time-value" id="timeValue">12:00 WIB</div>
+                </div>
+                <button class="live-button" id="liveButton" type="button">↻ BACK TO REAL-TIME</button>
+
+                <div>
+                    <div class="panel-label">OBSERVATION STATUS</div>
+                    <p class="status" id="observationStatus">
+                        Waiting for Python data connection.
+                    </p>
+                </div>
+
+                <button class="reset-button" id="resetView">Reset Moon View ↺</button>
+            </div>
+        </div>
+    </section>
+
+    <section class="content-section" id="data">
+        <div class="section-title">Lunar Characteristics</div>
+
+        <div class="metric-grid">
+            <div class="metric">
+                <div class="metric-label">ILLUMINATION</div>
+                <div class="metric-value" id="illuminationValue">—</div>
+                <div class="metric-unit">Percentage (%)</div>
+            </div>
+
+            <div class="metric">
+                <div class="metric-label">DISTANCE FROM BANDUNG</div>
+                <div class="metric-value" id="distanceValue">—</div>
+                <div class="metric-unit">Topocentric distance (km)</div>
+            </div>
+
+            <div class="metric">
+                <div class="metric-label">PHASE ANGLE</div>
+                <div class="metric-value" id="angleValue">—</div>
+                <div class="metric-unit">Degrees (°)</div>
+            </div>
+        </div>
+    </section>
+
+    <section class="content-section" id="machine-learning">
+        <div class="section-title">Machine Learning Analysis</div>
+
+        <div class="ml-grid">
+            <div class="ml-card">
+                <h3>ILLUMINATION PREDICTION</h3>
+                <div class="ml-value" id="mlIllumination">—</div>
+                <div class="ml-note">Random Forest Regression</div>
+            </div>
+
+            <div class="ml-card">
+                <h3>DISTANCE PREDICTION</h3>
+                <div class="ml-value" id="mlDistance">—</div>
+                <div class="ml-note">Random Forest Regression</div>
+            </div>
+
+            <div class="ml-card">
+                <h3>PHASE CLASSIFICATION</h3>
+                <div class="ml-value" id="mlPhase">—</div>
+                <div class="ml-note">Random Forest Classification</div>
+            </div>
+        </div>
+
+        <div class="ml-comparison" id="mlComparison" style="margin-top:18px;padding:16px 18px;background:#fffdf8;border:1px solid #ded8ce;border-radius:4px;">
+            <div style="font:10px 'DM Mono',monospace;letter-spacing:.5px;color:#8b79a8;margin-bottom:9px;">MODEL OUTPUT &amp; REFERENCE CHECK</div>
+            <div id="mlComparisonText" style="font-size:12px;line-height:1.8;color:#55515b;">Comparison will appear when a matching astronomical dataset record is available.</div>
+            <div id="phaseProbabilityList" style="margin-top:12px;display:grid;gap:8px;"></div>
+        </div>
+        <p class="status" id="mlStatus">
+            Machine Learning results will appear after Python integration.
+        </p>
+    </section>
+
+
+
+    <section class="content-section" id="astronomical-archive">
+        <div class="section-title">Astronomical Data Archive</div>
+        <p style="margin:0 0 18px;color:#77717b;font-size:13px;line-height:1.7;">Complete astronomical data used by Moon Phase Analyzer.</p>
+        <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:14px;">
+            <div id="archiveRecordCount" style="font:11px 'DM Mono',monospace;letter-spacing:.5px;color:#8b79a8;">LOADING DATASET...</div>
+            <input id="archiveSearch" type="search" placeholder="Search date or Moon phase..." aria-label="Search astronomical archive" style="width:min(100%,300px);padding:10px 12px;border:1px solid #ded8ce;border-radius:4px;background:#fffdf8;color:#29252f;font:12px 'DM Mono',monospace;">
+        </div>
+        <div style="overflow-x:auto;border:1px solid #ded8ce;border-radius:5px;background:#fffdf8;">
+            <table style="width:100%;border-collapse:collapse;min-width:720px;text-align:left;">
+                <thead style="background:#f0ece5;">
+                    <tr>
+                        <th style="padding:12px 14px;font:10px 'DM Mono',monospace;letter-spacing:.5px;color:#746a7d;">DATE (TDB)</th>
+                        <th style="padding:12px 14px;font:10px 'DM Mono',monospace;letter-spacing:.5px;color:#746a7d;">MOON PHASE</th>
+                        <th style="padding:12px 14px;font:10px 'DM Mono',monospace;letter-spacing:.5px;color:#746a7d;text-align:right;">PHASE ANGLE (°)</th>
+                        <th style="padding:12px 14px;font:10px 'DM Mono',monospace;letter-spacing:.5px;color:#746a7d;text-align:right;">ILLUMINATION (%)</th>
+                        <th style="padding:12px 14px;font:10px 'DM Mono',monospace;letter-spacing:.5px;color:#746a7d;text-align:right;">DISTANCE (KM)</th>
+                    </tr>
+                </thead>
+                <tbody id="archiveTableBody">
+                    <tr><td colspan="5" style="padding:22px;text-align:center;color:#8a8490;font-size:12px;">Waiting for astronomical dataset from Python...</td></tr>
+                </tbody>
+            </table>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px;">
+            <span id="archivePageInfo" style="font:10px 'DM Mono',monospace;color:#77717b;">PAGE 0 / 0</span>
+            <div style="display:flex;gap:8px;">
+                <button id="archivePrev" type="button" style="padding:8px 13px;border:1px solid #d8d0c4;background:#fffdf8;color:#51485c;border-radius:3px;font:10px 'DM Mono',monospace;cursor:pointer;">PREVIOUS</button>
+                <button id="archiveNext" type="button" style="padding:8px 13px;border:1px solid #d8d0c4;background:#fffdf8;color:#51485c;border-radius:3px;font:10px 'DM Mono',monospace;cursor:pointer;">NEXT</button>
+            </div>
+        </div>
+    </section>
+
+    <footer>
+        <span>VIDENICHI / MOON PHASE</span>
+        <span>Astronomical Data Analysis</span>
+    </footer>
+
+</div>
+
+<script>
+    const container = document.getElementById("moonCanvas");
+
+    // THREE.JS SCENE
+    const scene = new THREE.Scene();
+
+    const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 100);
+    camera.position.set(0, 0, 5.2);
+
+    const renderer = new THREE.WebGLRenderer({
+        antialias: true,
+        alpha: true
+    });
+
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.outputEncoding = THREE.sRGBEncoding;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
+
+    container.appendChild(renderer.domElement);
+
+    // CAMERA CONTROLS
+    const controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.055;
+    controls.enablePan = false;
+    controls.minDistance = 2.5;
+    controls.maxDistance = 7;
+    controls.rotateSpeed = 0.65;
+    controls.zoomSpeed = 0.8;
+
+    // DEEP SPACE STAR FIELD
+    const starGeometry = new THREE.BufferGeometry();
+    const starPositions = [];
+
+    for (let i = 0; i < 1800; i++) {
+        const radius = 9 + Math.random() * 24;
+        const theta = Math.random() * Math.PI * 2;
+        const phi = Math.acos(2 * Math.random() - 1);
+
+        starPositions.push(
+            radius * Math.sin(phi) * Math.cos(theta),
+            radius * Math.sin(phi) * Math.sin(theta),
+            radius * Math.cos(phi)
+        );
+    }
+
+    starGeometry.setAttribute(
+        "position",
+        new THREE.Float32BufferAttribute(starPositions, 3)
+    );
+
+    const stars = new THREE.Points(
+        starGeometry,
+        new THREE.PointsMaterial({
+            color: 0xe4d9fa,
+            size: 0.045,
+            transparent: true,
+            opacity: 0.8,
+            sizeAttenuation: true
+        })
+    );
+
+    scene.add(stars);
+
+    const farStars = new THREE.Points(
+        starGeometry.clone(),
+        new THREE.PointsMaterial({
+            color: 0xffffff,
+            size: 0.025,
+            transparent: true,
+            opacity: 0.5
+        })
+    );
+
+    farStars.scale.setScalar(1.4);
+    scene.add(farStars);
+
+    // MOON GEOMETRY
+    const geometry = new THREE.SphereGeometry(1.2, 160, 160);
+
+    const fallbackMaterial = new THREE.MeshPhongMaterial({
+        color: 0xb5afa7,
+        shininess: 3
+    });
+
+    const moon = new THREE.Mesh(geometry, fallbackMaterial);
+    scene.add(moon);
+
+    // Subtle edge glow retained from the original visual version.
+    const glow = new THREE.Mesh(
+        new THREE.SphereGeometry(1.225, 96, 96),
+        new THREE.MeshBasicMaterial({
+            color: 0x9b8ab8,
+            transparent: true,
+            opacity: 0.055,
+            side: THREE.BackSide
+        })
+    );
+    moon.add(glow);
+
+    // Restore the original lighting balance; keep the corrected Sun direction.
+    const ambientLight = new THREE.AmbientLight(0x8c829c, 0.12);
+    scene.add(ambientLight);
+
+    const sunlight = new THREE.DirectionalLight(0xfff4e5, 3.0);
+    sunlight.position.set(5, 0, 5);
+    scene.add(sunlight);
+    scene.add(sunlight.target);
+
+    const fillLight = new THREE.DirectionalLight(0x55516d, 0.04);
+    fillLight.position.set(-4, -2, -3);
+    scene.add(fillLight);
+
+    // DYNAMIC MOON PHASE LIGHTING
+    function updateMoonLighting(sunDirection) {
+        if (!Array.isArray(sunDirection) || sunDirection.length !== 3) {
+            return;
+        }
+
+        const [x, y, z] = sunDirection.map(Number);
+        const length = Math.hypot(x, y, z);
+
+        if (!Number.isFinite(length) || length === 0) {
+            return;
+        }
+
+        const lightDistance = 5;
+
+        sunlight.position.set(
+            (x / length) * lightDistance,
+            (y / length) * lightDistance,
+            (z / length) * lightDistance
+        );
+
+        sunlight.target.position.set(0, 0, 0);
+        sunlight.target.updateMatrixWorld();
+        renderScene();
+    }
+
+    // MOON TEXTURE
+    let loadedTextureData = null;
+    let textureLoading = false;
+
+    function loadMoonTexture(textureData) {
+        if (
+            !textureData ||
+            typeof textureData !== "string" ||
+            !textureData.startsWith("data:image")
+        ) {
+            return;
+        }
+
+        if (textureData === loadedTextureData || textureLoading) {
+            return;
+        }
+
+        textureLoading = true;
+
+        // A separate image handle lets the isolated top-down diagram reuse
+        // the same user-supplied lunar surface map without touching Moon Only.
+        if (!topDownMoonTextureImage || topDownMoonTextureImage.src !== textureData) {
+            const mapImage = new Image();
+            mapImage.onload = () => { topDownMoonTextureImage = mapImage; if (moonPanelElement?.classList.contains("topdown-active")) drawTopDownDiagram(); };
+            mapImage.src = textureData;
+        }
+
+        const loader = new THREE.TextureLoader();
+
+        loader.load(
+            textureData,
+            function(texture) {
+                texture.encoding = THREE.sRGBEncoding;
+                texture.anisotropy =
+                    renderer.capabilities.getMaxAnisotropy();
+
+                const previousMaterial = moon.material;
+
+                moon.material = new THREE.MeshPhongMaterial({
+                    map: texture,
+                    color: 0xd0ccc6,
+                    shininess: 2,
+                    specular: new THREE.Color(0x151515)
+                });
+
+                if (previousMaterial) {
+                    previousMaterial.dispose();
+                }
+
+                loadedTextureData = textureData;
+                textureLoading = false;
+                renderScene();
+            },
+            undefined,
+            function(error) {
+                console.error("Moon texture loading failed:", error);
+                textureLoading = false;
+            }
+        );
+    }
+
+    
+    // ANIMATION - RENDER ON DEMAND
+    let animationFrameId = null;
+
+    function renderScene() {
+        if (animationFrameId !== null) return;
+
+        animationFrameId = requestAnimationFrame(() => {
+            animationFrameId = null;
+            controls.update();
+            renderer.render(scene, camera);
+        });
+    }
+
+    // RESPONSIVE RENDERING
+    function resizeScene() {
+        const width = container.clientWidth;
+        const height = container.clientHeight;
+
+        if (!width || !height) {
+            return;
+        }
+
+        camera.aspect = width / height;
+        camera.updateProjectionMatrix();
+
+        renderer.setSize(width, height);
+        renderScene();
+    }
+
+    const resizeObserver = new ResizeObserver(resizeScene);
+    resizeObserver.observe(container);
+
+    // Render saat kamera berubah
+    controls.addEventListener("change", renderScene);
+
+    // Render pertama kali
+    resizeScene();
+
+    // RESET CAMERA
+    document.getElementById("resetView").addEventListener("click", function() {
+        camera.position.set(0, 0, 5.2);
+        controls.target.set(0, 0, 0);
+        controls.update();
+        renderScene();
+    });
+
+
+    // Render ulang ketika ukuran layar berubah
+    window.addEventListener("resize", resizeScene);
+
+
+    // STREAMLIT COMMUNICATION
+    function sendToStreamlit(type, data = {}) {
+        window.parent.postMessage(
+            {
+                isStreamlitMessage: true,
+                type: type,
+                ...data
+            },
+            "*"
+        );
+    }
+
+    // OBSERVATION TIME CONTROL — Asia/Jakarta (WIB)
+    const dateInput = document.getElementById("dateInput");
+    const timeInput = document.getElementById("timeInput");
+    const timeValue = document.getElementById("timeValue");
+    const liveClock = document.getElementById("liveClock");
+    const liveModeLabel = document.getElementById("liveModeLabel");
+    const liveButton = document.getElementById("liveButton");
+
+    let isRealtime = true;
+    let lastLiveTickMinute = "";
+
+    function getJakartaParts() {
+        const parts = new Intl.DateTimeFormat("en-CA", {
+            timeZone: "Asia/Jakarta",
+            year: "numeric", month: "2-digit", day: "2-digit",
+            hour: "2-digit", minute: "2-digit", second: "2-digit",
+            hourCycle: "h23"
+        }).formatToParts(new Date());
+        const result = {};
+        parts.forEach(part => { result[part.type] = part.value; });
+        return result;
+    }
+
+    function jakartaDateString(parts) {
+        return `${parts.year}-${parts.month}-${parts.day}`;
+    }
+
+    function jakartaTimeString(parts) {
+        return `${parts.hour}:${parts.minute}`;
+    }
+
+    function updateLiveClock() {
+        const parts = getJakartaParts();
+        liveClock.textContent =
+            `${parts.hour}:${parts.minute}:${parts.second} WIB`;
+
+        if (isRealtime) {
+            if (dateInput) dateInput.value = jakartaDateString(parts);
+            if (timeInput) timeInput.value = jakartaTimeString(parts);
+            updateTimeLabel(jakartaTimeString(parts));
+
+            const minuteKey = `${parts.year}-${parts.month}-${parts.day}-${parts.hour}-${parts.minute}`;
+            if (minuteKey !== lastLiveTickMinute) {
+                lastLiveTickMinute = minuteKey;
+                sendToStreamlit("streamlit:setComponentValue", {
+                    value: { mode: "realtime", event: "live_tick", tick: minuteKey }
+                });
+            }
+        }
+    }
+
+    function updateTimeLabel(value) {
+        if (typeof value === "number") {
+            value = String(value).padStart(2, "0") + ":00";
+        }
+        const parts = String(value || "00:00").split(":");
+        const hour = parts[0] || "00";
+        const minute = parts[1] || "00";
+        timeValue.textContent = `${hour}:${minute} WIB`;
+    }
+
+    function sendObservationSettings() {
+        if (!dateInput || !timeInput) return;
+        const [hour, minute] = (timeInput.value || "12:00").split(":").map(Number);
+        sendToStreamlit("streamlit:setComponentValue", {
+            value: {
+                mode: "manual",
+                date: dateInput.value,
+                hour: hour,
+                minute: minute
+            }
+        });
+    }
+
+    function enterManualMode() {
+        if (typeof stopTopDownAnimation === "function") stopTopDownAnimation();
+        isRealtime = false;
+        liveModeLabel.textContent = "MANUAL OBSERVATION";
+        updateTimeLabel(timeInput.value);
+        sendObservationSettings();
+    }
+
+    if (dateInput) {
+        dateInput.addEventListener("change", enterManualMode);
+    }
+    if (timeInput) {
+        timeInput.addEventListener("input", function() {
+            isRealtime = false;
+            liveModeLabel.textContent = "MANUAL OBSERVATION";
+            updateTimeLabel(timeInput.value);
+        });
+        timeInput.addEventListener("change", enterManualMode);
+    }
+
+    if (liveButton) {
+        liveButton.addEventListener("click", function() {
+            if (typeof stopTopDownAnimation === "function") stopTopDownAnimation();
+            isRealtime = true;
+            liveModeLabel.textContent = "REAL-TIME OBSERVATION";
+            lastLiveTickMinute = "";
+            updateLiveClock();
+            sendToStreamlit("streamlit:setComponentValue", {
+                value: { mode: "realtime", event: "return_to_live", tick: Date.now() }
+            });
+        });
+    }
+
+    updateLiveClock();
+    setInterval(updateLiveClock, 1000);
+
+    // UPDATE MOON ANALYZER
+    // ============================================================
+    // ISOLATED TOP-DOWN SUN–EARTH–MOON DIAGRAM
+    // Does not access or mutate the Moon Only Three.js scene.
+    // ============================================================
+    const topDownCanvas = document.getElementById("topDownCanvas");
+    const topDownContext = topDownCanvas.getContext("2d");
+    const moonPanelElement = document.querySelector(".moon-panel");
+    const simulatorPanelLabel = moonPanelElement.querySelector(".panel-label");
+    const originalSimulatorPanelLabel = simulatorPanelLabel.textContent;
+    const moonOnlyModeButton = document.getElementById("moonOnlyMode");
+    const sunEarthMoonModeButton = document.getElementById("sunEarthMoonMode");
+    let latestSolarGeometry = null;
+    let latestTopDownIllumination = 0;
+    let latestTopDownPhaseAngle = 0;
+    let latestTopDownPhase = "—";
+    let latestTopDownDate = "";
+    let latestTopDownTime = "";
+
+    function setSimulatorMode(mode) {
+        const isTopDown = mode === "topdown";
+        moonPanelElement.classList.toggle("topdown-active", isTopDown);
+        moonOnlyModeButton.classList.toggle("active", !isTopDown);
+        sunEarthMoonModeButton.classList.toggle("active", isTopDown);
+        moonOnlyModeButton.setAttribute("aria-pressed", String(!isTopDown));
+        sunEarthMoonModeButton.setAttribute("aria-pressed", String(isTopDown));
+        simulatorPanelLabel.textContent = isTopDown
+            ? "SUN–EARTH–MOON · TOP-DOWN ORBITAL VIEW"
+            : originalSimulatorPanelLabel;
+        if (isTopDown) drawTopDownDiagram();
+        else resizeScene();
+    }
+    moonOnlyModeButton.addEventListener("click", () => setSimulatorMode("moon"));
+    sunEarthMoonModeButton.addEventListener("click", () => setSimulatorMode("topdown"));
+
+    let topDownZoom = 1;
+    let topDownMoonTextureImage = null;
+    let topDownEarthTextureImage = null;
+    let topDownEarthTextureReady = false;
+    const earthTextureUrl = "https://assets.science.nasa.gov/content/dam/science/cds/svs/a000000/a002900/a002915/bluemarble-1024.png";
+    const earthTextureImage = new Image();
+    earthTextureImage.crossOrigin = "anonymous";
+    earthTextureImage.onload = () => { topDownEarthTextureImage = earthTextureImage; topDownEarthTextureReady = true; if (moonPanelElement.classList.contains("topdown-active")) drawTopDownDiagram(); };
+    earthTextureImage.onerror = () => { topDownEarthTextureReady = false; };
+    earthTextureImage.src = earthTextureUrl;
+
+    function eclipticProjection(vector) {
+        if (!Array.isArray(vector) || vector.length !== 3) return null;
+        const x = Number(vector[0]), y = Number(vector[1]), z = Number(vector[2]);
+        if (![x,y,z].every(Number.isFinite)) return null;
+        const obliquity = 23.4392911 * Math.PI / 180;
+        return { x, y: y * Math.cos(obliquity) + z * Math.sin(obliquity) };
+    }
+
+    // Convert a real equirectangular surface map into a shaded orthographic globe.
+    // This is a visual globe marker in the top-down diagram, not a scale model.
+    function drawTexturedGlobe(ctx, image, cx, cy, radius, lightX, lightY, fallback, rimColor) {
+        if (!image || !image.complete || !image.naturalWidth) {
+            const g = ctx.createRadialGradient(cx-radius*.35,cy-radius*.4,1,cx,cy,radius);
+            g.addColorStop(0,fallback[0]); g.addColorStop(.72,fallback[1]); g.addColorStop(1,fallback[2]);
+            ctx.fillStyle=g; ctx.beginPath(); ctx.arc(cx,cy,radius,0,Math.PI*2); ctx.fill();
+        } else {
+            const size = Math.max(96, Math.min(220, Math.ceil(radius*4)));
+            const off = document.createElement('canvas'); off.width=size; off.height=size;
+            const octx=off.getContext('2d');
+            const pixels=octx.createImageData(size,size);
+            const src=document.createElement('canvas'); src.width=image.naturalWidth; src.height=image.naturalHeight;
+            const sctx=src.getContext('2d',{willReadFrequently:true});
+            try {
+                sctx.drawImage(image,0,0); const source=sctx.getImageData(0,0,src.width,src.height).data;
+                for(let py=0;py<size;py++) for(let px=0;px<size;px++) {
+                    const nx=(px+.5-size/2)/(size/2), ny=(py+.5-size/2)/(size/2), rr=nx*nx+ny*ny;
+                    const idx=(py*size+px)*4;
+                    if(rr>1){pixels.data[idx+3]=0;continue;}
+                    const nz=Math.sqrt(1-rr);
+                    const lon=Math.atan2(nx,nz), lat=Math.asin(-ny);
+                    const u=((lon/(2*Math.PI)+.5)*src.width+src.width)%src.width;
+                    const v=Math.max(0,Math.min(src.height-1,Math.floor((.5-lat/Math.PI)*src.height)));
+                    const si=(v*src.width+Math.floor(u))*4;
+                    const dot=Math.max(.16,Math.min(1,(nx*lightX + ny*(-lightY) + nz*.16 + .22)));
+                    const edge=Math.max(0,Math.min(1,(1-Math.sqrt(rr))/.075));
+                    const shade=dot*(.76+.24*edge);
+                    pixels.data[idx]=source[si]*shade; pixels.data[idx+1]=source[si+1]*shade; pixels.data[idx+2]=source[si+2]*shade; pixels.data[idx+3]=255;
+                }
+                octx.putImageData(pixels,0,0);
+                ctx.save(); ctx.shadowColor=rimColor; ctx.shadowBlur=radius*.55;
+                ctx.drawImage(off,cx-radius,cy-radius,radius*2,radius*2); ctx.restore();
+            } catch(err) {
+                // If a remote source disallows pixel access, draw a shaded fallback globe.
+                const fallbackGradient=ctx.createRadialGradient(cx-radius*.35,cy-radius*.4,1,cx,cy,radius);
+                fallbackGradient.addColorStop(0,fallback[0]); fallbackGradient.addColorStop(.72,fallback[1]); fallbackGradient.addColorStop(1,fallback[2]);
+                ctx.fillStyle=fallbackGradient; ctx.beginPath(); ctx.arc(cx,cy,radius,0,Math.PI*2); ctx.fill();
+            }
+        }
+        ctx.save(); ctx.strokeStyle=rimColor; ctx.lineWidth=Math.max(1.2,radius*.055); ctx.beginPath(); ctx.arc(cx,cy,radius,0,Math.PI*2); ctx.stroke(); ctx.restore();
+    }
+
+    function drawTopDownDiagram() {
+        if (!topDownCanvas || !topDownContext) return;
+        const rect = topDownCanvas.getBoundingClientRect();
+        const width = Math.max(320, rect.width || 760);
+        const height = Math.max(300, rect.height || 430);
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        topDownCanvas.width = Math.round(width * dpr);
+        topDownCanvas.height = Math.round(height * dpr);
+        topDownContext.setTransform(dpr,0,0,dpr,0,0);
+        const ctx = topDownContext;
+        ctx.clearRect(0,0,width,height);
+        const bg = ctx.createLinearGradient(0,0,width,height);
+        bg.addColorStop(0,"#101521"); bg.addColorStop(1,"#202333");
+        ctx.fillStyle=bg; ctx.fillRect(0,0,width,height);
+        for(let i=0;i<90;i++) { const sx=(i*97.13%width), sy=(i*53.71%height); ctx.fillStyle=i%4===0?"rgba(231,222,245,.55)":"rgba(231,222,245,.18)"; ctx.beginPath(); ctx.arc(sx,sy,(i%5===0)?1.1:.55,0,Math.PI*2); ctx.fill(); }
+
+        ctx.save(); ctx.translate(width/2,height/2); ctx.scale(topDownZoom,topDownZoom); ctx.translate(-width/2,-height/2);
+        const cx=width*.50, cy=height*.50;
+        const orbitR=Math.min(width*.245,height*.335,145);
+        const earthR=Math.max(25,Math.min(34,width*.045));
+        const moonR=Math.max(15,Math.min(19,width*.025));
+        const sunR=25;
+
+        ctx.save(); ctx.setLineDash([5,6]); ctx.strokeStyle="rgba(202,190,220,.55)"; ctx.lineWidth=1.2;
+        ctx.beginPath(); ctx.arc(cx,cy,orbitR,0,Math.PI*2); ctx.stroke(); ctx.restore();
+        ctx.fillStyle="rgba(220,211,230,.68)"; ctx.font="10px DM Mono, monospace"; ctx.textAlign="center";
+        ctx.fillText("MOON ORBIT · SCHEMATIC",cx,cy+orbitR+42);
+        const phaseLabels=[
+            {name:"NEW MOON",a:Math.PI},
+            {name:"FIRST QUARTER",a:Math.PI/2},
+            {name:"FULL MOON",a:0},
+            {name:"LAST QUARTER",a:-Math.PI/2}
+        ];
+        phaseLabels.forEach(item=>{
+            const px=cx+Math.cos(item.a)*(orbitR+17), py=cy-Math.sin(item.a)*(orbitR+17);
+            ctx.fillStyle="rgba(246,235,190,.92)"; ctx.font="bold 9px DM Mono, monospace"; ctx.textAlign="center";
+            ctx.fillText(item.name,px,py);
+            ctx.fillStyle="rgba(246,235,190,.9)"; ctx.beginPath(); ctx.arc(cx+Math.cos(item.a)*orbitR,cy-Math.sin(item.a)*orbitR,2.8,0,Math.PI*2); ctx.fill();
+        });
+
+        let moon2={x:1,y:0}, sun2={x:-1,y:0};
+        if(latestSolarGeometry) { moon2=eclipticProjection(latestSolarGeometry.earth_to_moon_au)||moon2; sun2=eclipticProjection(latestSolarGeometry.earth_to_sun_au)||sun2; }
+        const rawMoonAngle=Math.atan2(moon2.y,moon2.x), rawSunAngle=Math.atan2(sun2.y,sun2.x);
+        // Rotate the whole reference frame so the Sun remains on the left,
+        // while preserving the Moon's real relative position from Skyfield.
+        const relativeMoonAngle=rawMoonAngle-rawSunAngle;
+        const sunAngle=Math.PI;
+        const moonAngle=relativeMoonAngle+Math.PI;
+        const moonX=cx+Math.cos(moonAngle)*orbitR, moonY=cy-Math.sin(moonAngle)*orbitR;
+        const sunDistance=Math.min(width*.40,orbitR+sunR+54);
+        const sunX=cx+Math.cos(sunAngle)*sunDistance, sunY=cy-Math.sin(sunAngle)*sunDistance;
+        const dx=cx-sunX, dy=cy-sunY, len=Math.hypot(dx,dy)||1, ux=dx/len, uy=dy/len;
+
+        // Solar rays show the incoming-light direction, not a physical distance scale.
+        ctx.save(); ctx.strokeStyle="rgba(255,190,112,.72)"; ctx.lineWidth=2; ctx.setLineDash([7,6]);
+        ctx.beginPath(); ctx.moveTo(sunX+ux*(sunR+8),sunY+uy*(sunR+8)); ctx.lineTo(cx-ux*(earthR+16),cy-uy*(earthR+16)); ctx.stroke();
+        const ax=cx-ux*(earthR+16), ay=cy-uy*(earthR+16); ctx.fillStyle="#ffc77f";
+        ctx.beginPath(); ctx.moveTo(ax,ay); ctx.lineTo(ax-ux*10-uy*5,ay-uy*10+ux*5); ctx.lineTo(ax-ux*10+uy*5,ay-uy*10-ux*5); ctx.closePath(); ctx.fill(); ctx.restore();
+
+        // Sun is deliberately a warm luminous disk; Earth and Moon use surface maps.
+        const sunGlow=ctx.createRadialGradient(sunX,sunY,2,sunX,sunY,sunR*1.9);
+        sunGlow.addColorStop(0,"rgba(255,202,117,.42)"); sunGlow.addColorStop(1,"rgba(255,160,73,0)");
+        ctx.fillStyle=sunGlow; ctx.beginPath(); ctx.arc(sunX,sunY,sunR*1.9,0,Math.PI*2); ctx.fill();
+        const sunFill=ctx.createRadialGradient(sunX-sunR*.35,sunY-sunR*.4,2,sunX,sunY,sunR);
+        sunFill.addColorStop(0,"#fff5cf"); sunFill.addColorStop(.48,"#ffc56f"); sunFill.addColorStop(1,"#df7136");
+        ctx.fillStyle=sunFill; ctx.beginPath(); ctx.arc(sunX,sunY,sunR,0,Math.PI*2); ctx.fill();
+        ctx.fillStyle="#ffe0a4"; ctx.font="bold 11px DM Mono, monospace"; ctx.textAlign="center"; ctx.fillText("SUN",sunX,sunY+sunR+19);
+
+        drawTexturedGlobe(ctx,topDownEarthTextureImage,cx,cy,earthR,Math.cos(sunAngle),Math.sin(sunAngle),["#79c8e7","#247dbb","#102e58"],"rgba(91,190,255,.9)");
+        ctx.fillStyle="#a9d9ff"; ctx.font="bold 11px DM Mono, monospace"; ctx.textAlign="center"; ctx.fillText("EARTH",cx,cy+earthR+20);
+
+        const moonGlow=ctx.createRadialGradient(moonX,moonY,1,moonX,moonY,moonR*2.1);
+        moonGlow.addColorStop(0,"rgba(222,218,207,.22)"); moonGlow.addColorStop(1,"rgba(222,218,207,0)");
+        ctx.fillStyle=moonGlow; ctx.beginPath(); ctx.arc(moonX,moonY,moonR*2.1,0,Math.PI*2); ctx.fill();
+        drawTexturedGlobe(ctx,topDownMoonTextureImage,moonX,moonY,moonR,Math.cos(sunAngle),Math.sin(sunAngle),["#eeeae0","#aaa69c","#5e6062"],"rgba(230,228,218,.8)");
+        ctx.fillStyle="#e7e2d9"; ctx.font="bold 11px DM Mono, monospace"; ctx.textAlign="center"; ctx.fillText("MOON",moonX,moonY+moonR+19);
+
+        ctx.restore();
+        const readout=document.getElementById("topDownReadout");
+        let details=`${latestTopDownPhase} · ${latestTopDownIllumination.toFixed(1)}% illuminated`;
+        if(latestSolarGeometry && Number.isFinite(Number(latestSolarGeometry.earth_moon_distance_km))) details += ` · Earth–Moon ${Math.round(Number(latestSolarGeometry.earth_moon_distance_km)).toLocaleString("en-US")} km`;
+        details += " · Ecliptic-plane projection · distances visually compressed";
+        if(readout) readout.textContent=details;
+        const zoomLabel=document.getElementById("topDownZoomLabel"); if(zoomLabel) zoomLabel.textContent=`${Math.round(topDownZoom*100)}%`;
+        drawEarthViewPhase();
+    }
+
+    function drawEarthViewPhase() {
+        const canvas=document.getElementById("earthViewCanvas");
+        if(!canvas) return;
+        const ctx=canvas.getContext("2d");
+        const w=canvas.width, h=canvas.height, cx=w/2, cy=h/2+2, r=43;
+        ctx.clearRect(0,0,w,h);
+        for(let i=0;i<34;i++) { const x=(i*47.3%w), y=(i*29.7%h); ctx.fillStyle="rgba(238,232,248,.35)"; ctx.fillRect(x,y,1,1); }
+        const phaseAngle=Math.max(0,Math.min(180,Number(latestTopDownPhaseAngle)||0))*Math.PI/180;
+        const isWaxing=/waxing|new moon|first quarter/i.test(latestTopDownPhase);
+        const lightX=(isWaxing?1:-1)*Math.sin(phaseAngle), lightZ=Math.cos(phaseAngle);
+        const size=128, off=document.createElement("canvas"); off.width=size; off.height=size;
+        const octx=off.getContext("2d"), pixels=octx.createImageData(size,size);
+        let source=null, sw=0, sh=0;
+        if(topDownMoonTextureImage?.complete && topDownMoonTextureImage.naturalWidth) {
+            const src=document.createElement("canvas"); src.width=topDownMoonTextureImage.naturalWidth; src.height=topDownMoonTextureImage.naturalHeight;
+            const sctx=src.getContext("2d");
+            try { sctx.drawImage(topDownMoonTextureImage,0,0); source=sctx.getImageData(0,0,src.width,src.height).data; sw=src.width; sh=src.height; } catch(e) { source=null; }
+        }
+        for(let py=0;py<size;py++) for(let px=0;px<size;px++) {
+            const nx=(px+.5-size/2)/(size/2), ny=(py+.5-size/2)/(size/2), rr=nx*nx+ny*ny, idx=(py*size+px)*4;
+            if(rr>1) { pixels.data[idx+3]=0; continue; }
+            const nz=Math.sqrt(1-rr), dot=Math.max(0,nx*lightX+nz*lightZ);
+            const shade=.035+.965*dot;
+            let base=[156,153,146];
+            if(source) { const lon=Math.atan2(nx,nz), lat=Math.asin(-ny); const u=((lon/(2*Math.PI)+.5)*sw+sw)%sw; const v=Math.max(0,Math.min(sh-1,Math.floor((.5-lat/Math.PI)*sh))); const si=(Math.floor(v)*sw+Math.floor(u))*4; base=[source[si],source[si+1],source[si+2]]; }
+            pixels.data[idx]=base[0]*shade; pixels.data[idx+1]=base[1]*shade; pixels.data[idx+2]=base[2]*shade; pixels.data[idx+3]=255;
+        }
+        octx.putImageData(pixels,0,0);
+        ctx.save(); ctx.shadowColor="rgba(210,224,255,.25)"; ctx.shadowBlur=9; ctx.drawImage(off,cx-r,cy-r,r*2,r*2); ctx.restore();
+        ctx.strokeStyle="rgba(220,225,235,.35)"; ctx.lineWidth=1; ctx.beginPath(); ctx.arc(cx,cy,r,0,Math.PI*2); ctx.stroke();
+        const caption=document.getElementById("earthViewCaption"); if(caption) caption.textContent=`${latestTopDownPhase} · ${latestTopDownIllumination.toFixed(1)}% illuminated`;
+    }
+
+    function setTopDownZoom(next) { topDownZoom=Math.max(.65,Math.min(2.25,next)); drawTopDownDiagram(); }
+    document.getElementById("topDownZoomIn").addEventListener("click",()=>setTopDownZoom(topDownZoom*1.2));
+    document.getElementById("topDownZoomOut").addEventListener("click",()=>setTopDownZoom(topDownZoom/1.2));
+    document.getElementById("topDownZoomReset").addEventListener("click",()=>setTopDownZoom(1));
+    topDownCanvas.addEventListener("wheel",event=>{ event.preventDefault(); setTopDownZoom(topDownZoom*(event.deltaY<0?1.12:1/1.12)); },{passive:false});
+    window.addEventListener("resize", () => {
+        if(moonPanelElement.classList.contains("topdown-active")) drawTopDownDiagram();
+    });
+
+    // ASTRONOMICAL DATA ARCHIVE
+    let archiveRows = [];
+    let archiveFilteredRows = [];
+    let archivePage = 0;
+    const archivePageSize = 20;
+
+    function renderArchiveTable() {
+        const body = document.getElementById("archiveTableBody");
+        const count = document.getElementById("archiveRecordCount");
+        const pageInfo = document.getElementById("archivePageInfo");
+        const previous = document.getElementById("archivePrev");
+        const next = document.getElementById("archiveNext");
+        if (!body) return;
+
+        const totalPages = Math.ceil(archiveFilteredRows.length / archivePageSize);
+        archivePage = Math.max(0, Math.min(archivePage, Math.max(0, totalPages - 1)));
+        const start = archivePage * archivePageSize;
+        const visibleRows = archiveFilteredRows.slice(start, start + archivePageSize);
+
+        body.innerHTML = "";
+        if (!visibleRows.length) {
+            const empty = document.createElement("tr");
+            const cell = document.createElement("td");
+            cell.colSpan = 5;
+            cell.textContent = "No matching astronomical records found.";
+            cell.style.cssText = "padding:22px;text-align:center;color:#8a8490;font-size:12px;";
+            empty.appendChild(cell);
+            body.appendChild(empty);
+        } else {
+            visibleRows.forEach((record, index) => {
+                const tr = document.createElement("tr");
+                tr.style.borderTop = "1px solid #eee9e1";
+                const values = [
+                    {value: record.date, align: "left"},
+                    {value: record.phase, align: "left"},
+                    {value: Number(record.phase_angle).toFixed(4), align: "right"},
+                    {value: Number(record.illumination).toFixed(4), align: "right"},
+                    {value: Number(record.distance).toLocaleString("en-US", {maximumFractionDigits:2}), align: "right"}
+                ];
+                values.forEach(item => {
+                    const td = document.createElement("td");
+                    td.textContent = item.value ?? "—";
+                    td.style.cssText = `padding:11px 14px;font-size:12px;color:#514b56;text-align:${item.align};white-space:nowrap;`;
+                    tr.appendChild(td);
+                });
+                if ((start + index) % 2 === 1) tr.style.background = "#fcfaf6";
+                body.appendChild(tr);
+            });
+        }
+
+        if (count) count.textContent = `${archiveFilteredRows.length.toLocaleString("en-US")} RECORDS SHOWN / ${archiveRows.length.toLocaleString("en-US")} TOTAL`;
+        if (pageInfo) pageInfo.textContent = `PAGE ${totalPages ? archivePage + 1 : 0} / ${totalPages}`;
+        if (previous) previous.disabled = archivePage <= 0;
+        if (next) next.disabled = archivePage >= totalPages - 1;
+        [previous, next].forEach(button => {
+            if (button) button.style.opacity = button.disabled ? "0.45" : "1";
+        });
+    }
+
+    const archiveSearchInput = document.getElementById("archiveSearch");
+    if (archiveSearchInput) {
+        archiveSearchInput.addEventListener("input", () => {
+            const query = archiveSearchInput.value.trim().toLowerCase();
+            archiveFilteredRows = archiveRows.filter(record =>
+                String(record.date).toLowerCase().includes(query) ||
+                String(record.phase).toLowerCase().includes(query)
+            );
+            archivePage = 0;
+            renderArchiveTable();
+        });
+    }
+    document.getElementById("archivePrev")?.addEventListener("click", () => { archivePage--; renderArchiveTable(); });
+    document.getElementById("archiveNext")?.addEventListener("click", () => { archivePage++; renderArchiveTable(); });
+
+    function updateMoonAnalyzer(data) {
+        if (!data) {
+            return;
+        }
+
+        if (Array.isArray(data.archive_records)) {
+            archiveRows = data.archive_records;
+            archiveFilteredRows = archiveRows.slice();
+            archivePage = 0;
+            renderArchiveTable();
+        }
+
+        // Observation date
+        if (data.date !== undefined) {
+            const dateInput = document.getElementById("dateInput");
+
+            if (dateInput) {
+                dateInput.value = data.date;
+            }
+        }
+
+        // Keep the observation controls synchronized with Python.
+        if (data.observation_hour !== undefined) {
+            const hour = String(Number(data.observation_hour)).padStart(2, "0");
+            const minute = String(Number(data.observation_minute || 0)).padStart(2, "0");
+            if (timeInput) timeInput.value = `${hour}:${minute}`;
+            updateTimeLabel(`${hour}:${minute}`);
+        }
+
+        if (data.realtime_mode !== undefined) {
+            isRealtime = Boolean(data.realtime_mode);
+            if (liveModeLabel) {
+                liveModeLabel.textContent = isRealtime
+                    ? "REAL-TIME OBSERVATION"
+                    : "MANUAL OBSERVATION";
+            }
+        }
+
+        // Moon phase name
+        if (data.phase !== undefined) {
+            document.getElementById("phaseName").textContent = data.phase;
+        }
+
+        // Actual astronomical illumination
+        const actualIllumination =
+            data.astronomical_illumination !== undefined
+                ? Number(data.astronomical_illumination)
+                : Number(data.illumination);
+
+        if (Number.isFinite(actualIllumination)) {
+            document.getElementById("illuminationValue").textContent =
+                actualIllumination.toFixed(2);
+        }
+
+        // Actual Sun direction from astronomical calculation
+        if (data.sun_direction) {
+            updateMoonLighting(data.sun_direction);
+        }
+
+        // Moon distance
+        const actualDistance =
+            data.observation_distance !== undefined
+                ? Number(data.observation_distance)
+                : Number(data.distance);
+
+        if (Number.isFinite(actualDistance)) {
+            document.getElementById("distanceValue").textContent =
+                actualDistance.toLocaleString("en-US");
+        }
+
+        // Actual astronomical phase angle
+        const actualAngle =
+            data.astronomical_phase_angle !== undefined
+                ? Number(data.astronomical_phase_angle)
+                : Number(data.phase_angle);
+
+        if (Number.isFinite(actualAngle)) {
+            document.getElementById("angleValue").textContent =
+                actualAngle.toFixed(2);
+        }
+
+        // Update the independent top-down diagram from simultaneous ephemeris vectors.
+        latestTopDownIllumination = Number(data.astronomical_illumination ?? data.illumination ?? 0);
+        latestTopDownPhase = String(data.phase || "—");
+        latestTopDownPhaseAngle = Number(data.astronomical_phase_angle ?? data.phase_angle ?? 0);
+        latestTopDownDate = String(data.date || "");
+        latestTopDownTime = `${String(data.observation_hour ?? "--").padStart(2,"0")}:${String(data.observation_minute ?? "--").padStart(2,"0")}`;
+        if (data.solar_system) {
+            latestSolarGeometry = data.solar_system;
+            drawTopDownDiagram();
+        }
+
+        // Machine Learning illumination prediction
+        if (data.predicted_illumination !== undefined) {
+            document.getElementById("mlIllumination").textContent =
+                Number(data.predicted_illumination).toFixed(2) + "%";
+        }
+
+        // Machine Learning distance prediction
+        if (data.predicted_distance !== undefined) {
+            document.getElementById("mlDistance").textContent =
+                Number(data.predicted_distance).toLocaleString("en-US") + " km";
+        }
+
+        // Machine Learning phase classification
+        if (data.predicted_phase !== undefined) {
+            document.getElementById("mlPhase").textContent =
+                data.predicted_phase;
+        }
+
+        // Observation status
+        const observationStatus =
+            document.getElementById("observationStatus");
+
+        if (data.astronomy_error) {
+            observationStatus.textContent =
+                "Astronomy error: " + data.astronomy_error;
+        } else if (data.altitude !== undefined) {
+            const isAboveHorizon =
+                data.above_horizon !== undefined
+                    ? data.above_horizon
+                    : data.is_above_horizon;
+
+            observationStatus.textContent =
+                "Altitude: " + Number(data.altitude).toFixed(2) +
+                "° | Azimuth: " + Number(data.azimuth).toFixed(2) +
+                "° | " +
+                (isAboveHorizon ? "Above horizon" : "Below horizon") +
+                " | Geometric altitude (no atmospheric refraction)";
+        } else {
+            observationStatus.textContent =
+                data.astronomy_status ||
+                data.dataset_status ||
+                "Python data connected.";
+        }
+
+        // Model probability output and comparison against matching dataset records.
+        const probabilityHost = document.getElementById("phaseProbabilityList");
+        if (probabilityHost && data.phase_probabilities) {
+            probabilityHost.innerHTML = "";
+            Object.entries(data.phase_probabilities).sort((a,b)=>b[1]-a[1]).forEach(([label,value])=>{
+                const row=document.createElement("div");
+                row.style.cssText="display:grid;grid-template-columns:minmax(100px,1fr) 3fr 48px;gap:10px;align-items:center;font:10px 'DM Mono',monospace;color:#5f5965;";
+                const name=document.createElement("span"); name.textContent=label;
+                const track=document.createElement("span"); track.style.cssText="height:6px;background:#eee9e1;border-radius:10px;overflow:hidden;";
+                const bar=document.createElement("i"); bar.style.cssText=`display:block;height:100%;width:${Math.max(0,Math.min(100,Number(value)*100))}%;background:#9a83bd;border-radius:10px;`;
+                track.appendChild(bar);
+                const pct=document.createElement("span"); pct.textContent=(Number(value)*100).toFixed(1)+"%"; pct.style.textAlign="right";
+                row.append(name,track,pct); probabilityHost.appendChild(row);
+            });
+        }
+        const comparisonHost=document.getElementById("mlComparisonText");
+        if(comparisonHost) {
+            const lines=[];
+            if(Number.isFinite(Number(data.dataset_illumination)) && Number.isFinite(Number(data.predicted_illumination))) {
+                const error=Math.abs(Number(data.predicted_illumination)-Number(data.dataset_illumination));
+                lines.push(`Illumination: absolute difference ${error.toFixed(2)} percentage points against the matching dataset record.`);
+            }
+            if(Number.isFinite(Number(data.dataset_distance)) && Number.isFinite(Number(data.predicted_distance))) {
+                const error=Math.abs(Number(data.predicted_distance)-Number(data.dataset_distance));
+                lines.push(`Geocentric distance: absolute difference ${Math.round(error).toLocaleString("en-US")} km against the matching dataset record.`);
+            }
+            comparisonHost.textContent=lines.length ? lines.join(" ") : "A same-date dataset reference is not available; model predictions are shown without a fabricated accuracy comparison.";
+        }
+
+        // Machine Learning status
+        document.getElementById("mlStatus").textContent =
+            data.ml_status || "Machine Learning predictions loaded.";
+    }
+
+    // RECEIVE DATA FROM PYTHON
+    window.addEventListener("message", function(event) {
+        const message = event.data;
+
+        if (!message || !message.type) {
+            return;
+        }
+
+        if (message.type === "streamlit:render") {
+            const args = message.args || {};
+
+            // Receive astronomical and ML data
+            if (args.moon_data) {
+                updateMoonAnalyzer(args.moon_data);
+            }
+
+            // Receive Moon texture from Python
+            if (args.texture_data) {
+                loadMoonTexture(args.texture_data);
+            }
+
+            // Receive selected date from Python
+            const dateInput = document.getElementById("dateInput");
+
+            if (dateInput && args.selected_date) {
+                dateInput.value = args.selected_date;
+            }
+
+            if (dateInput) {
+                dateInput.onchange = function() {
+                    sendObservationSettings();
+                };
+            }
+
+            // Adjust component height
+            sendToStreamlit("streamlit:setFrameHeight", {
+                height: document.body.scrollHeight
+            });
+        }
+    });
+
+    // TELL STREAMLIT THAT COMPONENT IS READY
+    sendToStreamlit("streamlit:componentReady", {
+        apiVersion: 1
+    });
+</script>
+
+</body>
+</html>
